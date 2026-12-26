@@ -43,7 +43,8 @@
     "brace-expansion@2": "^2.1.7",
     "asn1.js": "npm:@unabandoned/asn1.js@^5.5.2",
     "buffer": "npm:@unabandoned/buffer@^6.0.9",
-    "path-browserify": "npm:@unabandoned/path-browserify@^1.0.5"
+    "path-browserify": "npm:@unabandoned/path-browserify@^1.0.5",
+    "debug": "npm:@unabandoned/debug@^5.0.0"
   },
   "engines": {
     "node": ">=22.19.0"
