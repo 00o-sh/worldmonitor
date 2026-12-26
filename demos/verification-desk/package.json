@@ -25,5 +25,8 @@
     "@heygen/liveavatar-web-sdk": "^0.0.19",
     "esbuild": "^0.28.2",
     "tsx": "^4.23.15"
+  },
+  "overrides": {
+    "events": "npm:@unabandoned/events@^3.3.8"
   }
 }

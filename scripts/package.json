@@ -40,7 +40,10 @@
     "ws": "$ws",
     "ip-address": "^10.3.1",
     "brace-expansion@1": "^1.1.21",
-    "brace-expansion@2": "^2.1.7"
+    "brace-expansion@2": "^2.1.7",
+    "asn1.js": "npm:@unabandoned/asn1.js@^5.5.2",
+    "buffer": "npm:@unabandoned/buffer@^6.0.9",
+    "path-browserify": "npm:@unabandoned/path-browserify@^1.0.5"
   },
   "engines": {
     "node": ">=22.19.0"
