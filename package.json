@@ -397,6 +397,13 @@
     "fflate@0.8": "0.8.3",
     "metro": "0.83.8",
     "stream-json": "$stream-json",
-    "katex": "0.18.2"
+    "katex": "0.18.2",
+    "buffer": "npm:@unabandoned/buffer@^6.0.9",
+    "color-convert": "npm:@unabandoned/color-convert@^3.3.0",
+    "crypto-js": "npm:@unabandoned/crypto-js@^5.0.0",
+    "path-browserify": "npm:@unabandoned/path-browserify@^1.0.5",
+    "qrcode": "npm:@unabandoned/qrcode@^2.0.0",
+    "send": "npm:@unabandoned/send@^2.1.0",
+    "serve-static": "npm:@unabandoned/serve-static@^4.0.0"
   }
 }

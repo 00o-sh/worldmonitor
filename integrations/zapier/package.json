@@ -36,6 +36,13 @@
       "tmp": "0.2.7",
       "yeoman-environment": "6.0.1"
     },
-    "simple-git": "^4.0.2"
+    "simple-git": "^4.0.2",
+    "buffer": "npm:@unabandoned/buffer@^6.0.9",
+    "color-convert": "npm:@unabandoned/color-convert@^3.3.0",
+    "crypto-js": "npm:@unabandoned/crypto-js@^5.0.0",
+    "events": "npm:@unabandoned/events@^3.3.8",
+    "fernet": "npm:@unabandoned/fernet@^0.4.0",
+    "readable-stream": "npm:@unabandoned/readable-stream@^4.9.0",
+    "string_decoder": "npm:@unabandoned/string_decoder@^1.4.4"
   }
 }
