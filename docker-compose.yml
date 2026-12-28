@@ -177,7 +177,7 @@ services:
     restart: unless-stopped
 
   redis:
-    image: docker.io/redis:7-alpine
+    image: docker.io/redis:8-alpine
     container_name: worldmonitor-redis
     # --requirepass closes off the network so any future sidecar / compromised
     # dependency added to the worldmonitor network can't read or write cache
