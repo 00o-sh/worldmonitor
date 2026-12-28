@@ -33,10 +33,10 @@ const DEFERRED_SENTRY_CHUNKS = ['sentry-init', 'sentry'];
 // the subtree (and zod) into main — collapsing this chunk and failing the guard.
 const DEFERRED_AGENT_BUS_CHUNKS = ['agent-bus-actions'];
 // npm libs only needed by opt-in/non-boot features, lazy-loaded off the eager entry:
-//   satellite.es  — satellite.js, loaded by the satellite layer (ensureSatelliteLib)
+//   satellite — satellite.js, loaded by the satellite layer (ensureSatelliteLib)
 //   confetti.module — canvas-confetti, loaded on the first milestone celebration
 // Re-adding a static `import` of either would re-eagerise it into main and fail this.
-const DEFERRED_NPM_LIB_CHUNKS = ['satellite.es', 'confetti.module'];
+const DEFERRED_NPM_LIB_CHUNKS = ['satellite', 'confetti.module'];
 // Checkout catalog and widget HTML sanitization are needed only after an
 // upgrade/custom-widget action. Keep them out of the dashboard's static graph;
 // otherwise their shared dependencies rejoin the post-hydration long-task wave.
@@ -404,8 +404,8 @@ describe('orbital pass engine stays out of the landing map graph', { skip: shoul
   });
 
   it('keeps satellite.js out of the static graph', () => {
-    const reachable = landingGraph.filter(file => file.startsWith('satellite.es-'));
-    assert.deepEqual(reachable, [], 'satellite.es must load only when a pass is computed');
+    const reachable = landingGraph.filter(file => file.startsWith('satellite-'));
+    assert.deepEqual(reachable, [], 'satellite.js must load only when a pass is computed');
   });
 
   it('keeps the pass client and imagery loader out of the static graph', () => {

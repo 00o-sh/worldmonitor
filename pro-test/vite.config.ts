@@ -116,7 +116,7 @@ export default defineConfig(({ mode }) => ({
     },
     outDir: path.resolve(__dirname, '../public/pro'),
     emptyOutDir: true,
-    rollupOptions: {
+    rolldownOptions: {
       input: {
         index: path.resolve(__dirname, 'index.html'),
         welcome: path.resolve(__dirname, 'welcome.html'),
@@ -127,9 +127,8 @@ export default defineConfig(({ mode }) => ({
         // it isn't deferrable), but pulling it out of the catch-all vendor chunk
         // keeps it cacheable across the frequent app-code redeploys that would
         // otherwise re-bust its bytes.
-        manualChunks: (id) => {
-          if (id.includes('/node_modules/@sentry/')) return 'sentry';
-          return undefined;
+        codeSplitting: {
+          groups: [{ name: 'sentry', test: /[\\/]node_modules[\\/]@sentry[\\/]/ }],
         },
       },
     },

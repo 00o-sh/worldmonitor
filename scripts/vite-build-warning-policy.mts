@@ -1,7 +1,8 @@
 const DEFAULT_CHUNK_SIZE_WARNING_LIMIT_KB = 1200;
 
 const CHUNK_SIZE_WARNING_EXCEPTIONS_KB = new Map([
-  ['GlobeMap', 2000],
+  ['GlobeMap', 2100],
+  ['deck-stack', 1250],
 ]);
 
 const EXPECTED_EMPTY_RPC_CLIENT_CHUNK = 'rpc-client-cyber-v1';

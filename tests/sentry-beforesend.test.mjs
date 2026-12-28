@@ -153,7 +153,13 @@ function walkTsFiles(dir) {
 
 describe('default PII collection', () => {
   it('collects IP and default PII only on production hosts', () => {
-    assert.match(mainSrc, /sendDefaultPii: environment === 'production',/);
+    assert.match(mainSrc, /dataCollection: \{\s+userInfo: environment === 'production',/);
+  });
+});
+
+describe('stack traces', () => {
+  it('does not let the SDK add frames to errors that have none', () => {
+    assert.match(mainSrc, /^ {4}attachStacktrace: false,$/m);
   });
 });
 
@@ -983,6 +989,8 @@ describe('zero-frame async-rejection patterns (timeout / DOMException / OOM / DO
       const client = new BrowserClient({
         dsn: 'https://examplePublicKey@o0.ingest.sentry.io/0',
         stackParser: defaultStackParser,
+        // As in src/bootstrap/sentry-init.ts, asserted below.
+        attachStacktrace: false,
         // The REAL ignoreErrors array, extracted from the shipped source at the
         // top of this file — not an empty list. Without this the test cannot
         // see the layer that runs first.

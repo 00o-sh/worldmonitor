@@ -100,7 +100,18 @@ function buildSentryInitOptions(): Parameters<SentryNs['init']>[0] {
     enabled: Boolean(sentryDsn) && !location.hostname.startsWith('localhost') && !isDesktopRuntime(),
     allowUrls: SENTRY_ALLOW_URLS,
     maxValueLength: 2048,
-    sendDefaultPii: environment === 'production',
+    // Sentry 11 gives an error without a stack the stack of the captureException
+    // call. beforeSend suppresses browser noise by its missing frames, so keep
+    // those events frameless.
+    attachStacktrace: false,
+    // Sentry 11 collects everything unless told otherwise. Keep to what
+    // `sendDefaultPii` covered here: the IP address, on production hosts only.
+    dataCollection: {
+      userInfo: environment === 'production',
+      cookies: false,
+      httpBodies: [],
+      graphQL: { document: false, variables: false },
+    },
     beforeBreadcrumb: scrubSentryCredentials,
     beforeSendTransaction: scrubSentryCredentials,
     beforeSendSpan: scrubSentryCredentials,

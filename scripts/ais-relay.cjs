@@ -1593,7 +1593,7 @@ const TELEGRAM_RPC_MIN_INTERVAL_MS = readTelegramNumberEnv(
 // Backstop for a hostile or absurd upstream FLOOD_WAIT value. The cooldown is
 // process-wide and only ever raised, so an uncapped value is an outage.
 const TELEGRAM_MAX_FLOOD_WAIT_MS = readTelegramNumberEnv('TELEGRAM_MAX_FLOOD_WAIT_MS', 15 * 60 * 1000, 1_000);
-// gramjs disconnect() can hang; the shutdown path already races it against a
+// teleproto disconnect() can hang; the shutdown path already races it against a
 // timer. The reconnect path must too, because initTelegramClientIfNeeded awaits
 // this promise before anything else.
 const TELEGRAM_DISCONNECT_TIMEOUT_MS = readTelegramNumberEnv('TELEGRAM_DISCONNECT_TIMEOUT_MS', 10_000, 10);
@@ -1821,15 +1821,15 @@ function setCachedTelegramNegative(key, error) {
 
 // Derive the flood wait ONLY from structured error fields.
 //
-// Never parse error.message: GramJS builds its lookup errors by interpolating
+// Never parse error.message: teleproto builds its lookup errors by interpolating
 // the caller-supplied username verbatim — `No user has "${username}" as
-// username` (telegram/client/users.js) — and the username grammar allows
+// username` (teleproto/client/methods/users.js) — and the username grammar allows
 // underscores and digits. A watchlist entry of `flood_wait_99999999` therefore
 // used to be read back as a flood duration, and because telegramFloodWaitUntil
 // is process-wide and only ever raised, one request could park the whole
 // Telegram subsystem (curated poll included) effectively forever.
 //
-// `seconds` is set by GramJS on FloodWaitError; `errorMessage` is the MTProto
+// `seconds` is set by teleproto on FloodWaitError; `errorMessage` is the MTProto
 // error CODE (e.g. 'FLOOD_WAIT_42'), never free text, so an anchored match on
 // it cannot be spoofed. The cap is the backstop: no single upstream value may
 // wedge the process for longer than an operator would tolerate unattended.
@@ -1848,6 +1848,11 @@ function parseTelegramFloodWaitMs(error) {
 
   if (!Number.isFinite(waitMs) || waitMs <= 0) return 0;
   return Math.min(waitMs, TELEGRAM_MAX_FLOOD_WAIT_MS);
+}
+
+// teleproto puts the RPC code in `errorMessage` and prose in `message`.
+function isTelegramSessionDuplicated(error) {
+  return /AUTH_KEY_DUPLICATED/.test(`${error?.errorMessage || ''} ${error?.message || error}`);
 }
 
 function getTelegramFloodWaitRemainingMs(now = Date.now()) {
@@ -2143,14 +2148,15 @@ function destroyTelegramClient(
   if (!client) return telegramDisconnectPromise;
   try {
     // Must be bounded: initTelegramClientIfNeeded awaits this promise before
-    // any other work, so a gramjs disconnect() that never settles would wedge
+    // any other work, so a teleproto disconnect() that never settles would wedge
     // every future lookup AND the poll loop permanently (and leak one pending
     // poll per cycle once guardedTelegramPoll force-clears its in-flight flag).
     // The shutdown path at the bottom of this file already races disconnect
-    // against a timer for the same reason; the socket is force-destroyed just
-    // below regardless, so abandoning a hung disconnect is safe.
+    // against a timer for the same reason; destroy() stops reconnecting before
+    // it waits, so abandoning a hung teardown is safe.
     telegramDisconnectPromise = withTimeout(
-      Promise.resolve(client.disconnect()),
+      // destroy() also stops the library's own reconnect loop and timers.
+      Promise.resolve(client.destroy ? client.destroy() : client.disconnect()),
       TELEGRAM_DISCONNECT_TIMEOUT_MS,
       'disconnectTelegramClient',
     );
@@ -2158,16 +2164,6 @@ function destroyTelegramClient(
     telegramDisconnectPromise = Promise.reject(error);
   }
   telegramDisconnectPromise.catch(() => {});
-  try {
-    if (client._sender) {
-      client._sender._reconnecting = false;
-      client._sender._autoReconnect = false;
-      if (client._sender._connection) {
-        try { client._sender._connection.socket?.destroy?.(); } catch {}
-        try { client._sender._connection.close?.(); } catch {}
-      }
-    }
-  } catch {}
   return telegramDisconnectPromise;
 }
 
@@ -2251,7 +2247,7 @@ async function connectTelegramClient() {
         const floodUsername = String(process.env.RELAY_TEST_TELEGRAM_FLOOD_USERNAME || '').toLowerCase();
         if (floodUsername && username === floodUsername) {
           const seconds = Math.max(1, Number(process.env.RELAY_TEST_TELEGRAM_FLOOD_SECONDS || 3));
-          // Shaped like a real gramjs FloodWaitError: the duration lives in the
+          // Shaped like a real teleproto FloodWaitError: the duration lives in the
           // structured `seconds` / `errorMessage` fields, NOT in free-text
           // message. A fake that only set `message` meant every flood test
           // exercised a parse branch production never takes.
@@ -2264,7 +2260,7 @@ async function connectTelegramClient() {
           .split(',')
           .map(value => value.trim().toLowerCase())
           .filter(Boolean);
-        // Real gramjs interpolates the requested username into this message.
+        // Real teleproto interpolates the requested username into this message.
         // Reproducing that verbatim is what lets a test prove a username like
         // `flood_wait_99999999` cannot be read back as a flood duration.
         if (invalid.includes(username)) throw new Error(`No user has "${username}" as username`);
@@ -2293,7 +2289,7 @@ async function connectTelegramClient() {
         disconnect: async () => {
           for (const reject of pendingLookupRejects) reject(new Error('TEST_TELEGRAM_DISCONNECTED'));
           pendingLookupRejects.clear();
-          // Models a gramjs disconnect that never settles, which used to wedge
+          // Models a teleproto disconnect that never settles, which used to wedge
           // every later reconnect on an unbounded await.
           if (process.env.RELAY_TEST_TELEGRAM_DISCONNECT_NEVER === 'true') {
             await new Promise(() => {});
@@ -2365,13 +2361,13 @@ async function connectTelegramClient() {
         },
       };
     } else {
-      const telegram = await import('telegram');
-      const sessions = await import('telegram/sessions/index.js');
+      const telegram = await import('teleproto');
+      const sessions = await import('teleproto/sessions');
       Api = telegram.Api;
       client = new telegram.TelegramClient(new sessions.StringSession(sessionStr), apiId, apiHash, {
         connectionRetries: 3,
-        // gramjs defaults this to 60 and SWALLOWS any flood shorter than the
-        // threshold by sleeping inside _call (telegram/client/users.js) before
+        // teleproto defaults this to 60 and SWALLOWS any flood shorter than the
+        // threshold by sleeping inside _call (teleproto/client/rpc/invoke.js) before
         // retrying. That sleep outlives TELEGRAM_CHANNEL_TIMEOUT_MS, so a
         // routine sub-60s flood surfaced to us as an RPC timeout — bypassing
         // the cooldown machinery below entirely and resetting the client
@@ -2402,7 +2398,7 @@ async function connectTelegramClient() {
       telegramState.client = client;
       destroyTelegramClient();
     }
-    if (/AUTH_KEY_DUPLICATED/.test(em)) {
+    if (isTelegramSessionDuplicated(e)) {
       telegramPermanentlyDisabled = true;
       telegramState.lastError = 'session invalidated (AUTH_KEY_DUPLICATED) — generate a new TELEGRAM_SESSION';
       console.error('[Relay] Telegram session permanently invalidated (AUTH_KEY_DUPLICATED). Generate a new session with: node scripts/telegram/session-auth.mjs');
@@ -2504,7 +2500,7 @@ async function pollTelegramOnce() {
       channelsFailed++;
       telegramState.lastError = `poll ${handle} failed: ${em}`;
       console.warn('[Relay] Telegram poll error:', telegramState.lastError);
-      if (/AUTH_KEY_DUPLICATED/.test(em)) {
+      if (isTelegramSessionDuplicated(e)) {
         telegramPermanentlyDisabled = true;
         telegramState.lastError = 'session invalidated (AUTH_KEY_DUPLICATED) — generate a new TELEGRAM_SESSION';
         console.error('[Relay] Telegram session permanently invalidated (AUTH_KEY_DUPLICATED). Generate a new session with: node scripts/telegram/session-auth.mjs');

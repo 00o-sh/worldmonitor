@@ -1922,8 +1922,13 @@ function registrationFailureReason(error: unknown): RegistrationFailureReason | 
   }
 }
 
+/** The part of `document.modelContext` used here, with this module's tool type. */
+interface DashboardToolRegistrar {
+  registerTool(tool: DashboardWebMcpTool, options?: { signal?: AbortSignal }): Promise<void>;
+}
+
 function observeRegistration(
-  provider: Pick<WebMCP.ModelContext, 'registerTool'>,
+  provider: DashboardToolRegistrar,
   tool: DashboardWebMcpTool,
   controller: AbortController,
   trackEvent: WebMcpAnalytics,
@@ -1951,7 +1956,7 @@ function observeRegistration(
 }
 
 function startRegistration(
-  provider: Pick<WebMCP.ModelContext, 'registerTool'>,
+  provider: DashboardToolRegistrar,
   tools: DashboardWebMcpTool[],
   controller: AbortController,
   trackEvent: WebMcpAnalytics,

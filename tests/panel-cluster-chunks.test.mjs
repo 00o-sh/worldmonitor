@@ -112,13 +112,13 @@ function hasCall(ast, calleeName) {
   return found;
 }
 
-function hasTrueProperty(ast, propertyName) {
+function hasFalseProperty(ast, propertyName) {
   let found = false;
   function visit(node) {
     if (
       ts.isPropertyAssignment(node)
       && propertyNameText(node.name) === propertyName
-      && node.initializer.kind === ts.SyntaxKind.TrueKeyword
+      && node.initializer.kind === ts.SyntaxKind.FalseKeyword
     ) {
       found = true;
     }
@@ -398,17 +398,17 @@ describe('panel cluster chunk guardrails', () => {
     assert.equal(
       hasCall(viteConfigAst, 'panelChunkForComponentId'),
       true,
-      'manualChunks must classify panel files through panelChunkForComponentId().',
+      'manualChunkName must classify panel files through panelChunkForComponentId().',
     );
     assert.equal(
       returnedStringLiterals(viteConfigAst).includes('panels'),
       false,
-      'manualChunks must not return the old monolithic panels chunk.',
+      'manualChunkName must not return the old monolithic panels chunk.',
     );
     assert.equal(
-      hasTrueProperty(viteConfigAst, 'onlyExplicitManualChunks'),
+      hasFalseProperty(viteConfigAst, 'includeDependenciesRecursively'),
       true,
-      'Rollup must keep manual chunk dependencies explicit so app-shared modules do not make main import panel chunks. (DeckGLMap is co-located into the deck-stack chunk to avoid the circular-chunk TDZ this flag otherwise caused on the WebGL map.)',
+      'Rolldown must keep named chunk dependencies explicit so app-shared modules do not make main import panel chunks. (DeckGLMap is co-located into the deck-stack chunk to avoid the circular-chunk TDZ this setting otherwise caused on the WebGL map.)',
     );
   });
 

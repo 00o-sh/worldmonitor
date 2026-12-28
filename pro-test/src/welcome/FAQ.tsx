@@ -21,8 +21,8 @@ const FAQ_LINKS: Record<number, FaqLink[]> = {
 };
 
 const renderAnswer = (answer: string, links: FaqLink[] = []) => links.reduce<ReactNode[]>(
-  (nodes, link) => nodes.flatMap(node => typeof node !== 'string' ? [node]
-    : node.split(link.label).flatMap((part, i) => i === 0 ? [part] : [
+  (nodes, link) => nodes.flatMap<ReactNode>(node => typeof node !== 'string' ? [node]
+    : node.split(link.label).flatMap<ReactNode>((part, i) => i === 0 ? [part] : [
       <a key={`${link.href}-${i}`} className="text-wm-green hover:text-green-300 transition-colors [overflow-wrap:anywhere]" href={link.href}>
         {link.label}
       </a>, part,

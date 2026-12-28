@@ -219,6 +219,295 @@ function panelChunkForComponentId(id: string): PanelManualChunkName | null {
   throw new Error(`[manualChunks] Unassigned panel component ${panelKey}. Add it to PANEL_CLUSTER or PANEL_SUPPORT_CLUSTER in vite.config.ts.`);
 }
 
+// Build-time chunk assignment, by module id. null leaves the module to Rolldown.
+function manualChunkName(id: string): string | null {
+  // Keep the existing secondary-flow chunk stable when standalone
+  // entries stop sharing panel dependencies with the dashboard.
+  if (id.endsWith('/src/services/checkout.ts')) {
+    return 'checkout';
+  }
+  // Give the layered dashboard stylesheet a CSS-only chunk. Vite folds a
+  // CSS-only chunk into each importing entry's own CSS, so dashboard.html
+  // links it. Left inside a shared JavaScript chunk it inherited that
+  // chunk's name (debugbear-rum-*.css) and could lose its link: Vite 6
+  // caches each chunk's CSS list across HTML entries, and the main entry
+  // chunk is also imported by App and live-channels, so the cached list
+  // can omit CSS another entry reached first. The preload helper then
+  // fetched the stylesheet for import('./App'), and a failed download
+  // aborted the dashboard boot (WORLDMONITOR-XT). Guarded by
+  // tests/dashboard-critical-css.test.mjs.
+  if (id.endsWith('/src/styles/base-layer.css')) {
+    return 'dashboard-styles';
+  }
+  if (id.includes('node_modules')) {
+    // Checked first: npm may nest the runtime inside the library.
+    if (id.includes('/onnxruntime-web/')) {
+      return 'onnxruntime';
+    }
+    if (id.includes('/@huggingface/transformers/')) {
+      return 'transformers';
+    }
+    // NOTE: chunk names below MUST match entries in LAZY_HTML_PRELOAD_CHUNKS
+    // (top of file). The resolveDependencies filter relies on this string
+    // identity; renaming here without updating the constant silently
+    // re-eagerises the WebGL stack into the entry HTML's modulepreload list.
+    if (id.includes('/maplibre-gl/')) {
+      return 'maplibre';
+    }
+    if (id.includes('/pmtiles/') || id.includes('/@protomaps/basemaps/')) {
+      return 'protomaps';
+    }
+    if (id.includes('/satellite.js/') && !id.includes('/scripts/node_modules/')) {
+      return 'satellite';
+    }
+    if (id.includes('/h3-js/')) {
+      return 'h3-js';
+    }
+    if (
+      id.includes('/@deck.gl/')
+      || id.includes('/@luma.gl/')
+      || id.includes('/@loaders.gl/')
+      || id.includes('/@math.gl/')
+    ) {
+      return 'deck-stack';
+    }
+    if (id.includes('/topojson-client/')) {
+      return 'topojson';
+    }
+    if (id.includes('/@sentry/') || id.includes('/@sentry-internal/')) {
+      return 'sentry';
+    }
+    if (id.includes('/@clerk/clerk-js/')) {
+      // Clerk remains a runtime dynamic import; the stable chunk name
+      // lets Workbox keep the large auth SDK out of precache.
+      return 'clerk';
+    }
+  }
+  // Large static config DATA TABLE (~62KB) with only lazy consumers
+  // (search/map/globe/tech-hub services). Isolating it keeps it off the
+  // eager entry now that the @/config barrel no longer re-exports its
+  // values and data-loader lazy-loads the tech-activity chain. Pure
+  // data (type-only imports) → no unmatched-static-dep circular risk. (#4404)
+  if (id.endsWith('/src/config/tech-geo.ts')) {
+    return 'tech-geo-data';
+  }
+  // airports table (~14KB) — only consumer is the lazy AviationCommandBar
+  // (imports directly); kept off the eager @/config barrel above. (#4404)
+  if (id.endsWith('/src/config/airports.ts')) {
+    return 'airports-data';
+  }
+  // commodity-geo and ai-regulations are also re-exported by the @/config
+  // barrel, so their importers alone would not tie them to the lazy map and
+  // intel clusters that use them. Unnamed, they would sit in those panels' entry
+  // chunks and make a circular import with the cluster.
+  if (id.endsWith('/src/config/commodity-geo.ts')) {
+    return 'commodity-geo-data';
+  }
+  if (id.endsWith('/src/config/ai-regulations.ts')) {
+    return 'ai-regulations-data';
+  }
+  // ai-datacenters table (~86KB) — consumers (map/globe/search) import
+  // directly and are lazy; related-assets lazy-imports it. Kept off the
+  // eager @/config barrel above. (#4404)
+  if (id.endsWith('/src/config/ai-datacenters.ts')) {
+    return 'ai-datacenters-data';
+  }
+  // geo-map table bulk (~150KB: UNDERSEA_CABLES + NUCLEAR_FACILITIES +
+  // ECONOMIC_CENTERS/SPACEPORTS/CRITICAL_MINERALS/SANCTIONED_*/MAP_URLS).
+  // Map/globe/search consumers import directly (lazy); the eager
+  // related-assets/infrastructure-cascade/cable-activity chains
+  // lazy-cache it. Kept off the eager @/config barrel above. (#4404)
+  if (id.endsWith('/src/config/geo-map.ts') || id.endsWith('/shared/nuclear-facilities-data.ts')) {
+    return 'geo-map-data';
+  }
+  // Military-bases bulk (~48KB MILITARY_BASES_EXPANDED + merged
+  // MILITARY_BASES). geo.ts no longer imports it; eager consumers
+  // (country-intel, related-assets, data-loader→military-surge)
+  // lazy-load it via dynamic import. Kept off the eager @/config
+  // barrel. Co-chunk both files so the merged list and its raw data
+  // ship together off the entry chunk. (#4478)
+  if (id.endsWith('/src/config/military-bases.ts') || id.endsWith('/src/config/bases-expanded.ts')
+      || id.endsWith('/shared/military-bases-data.js')) {
+    return 'military-bases-data';
+  }
+  // Correlation engine (engine + 4 adapters) is dynamic-imported at its
+  // post-loadAllData run site in App.ts (#4486), so it already forms a lazy
+  // chunk; this rule only gives that chunk a STABLE name — the dir-index
+  // would otherwise emit an ambiguous `index-*.js` the eager-chunk guard
+  // can't pin. Naming only; the deferral is the call-site import().
+  if (id.includes('/src/services/correlation-engine/')) {
+    return 'correlation-engine';
+  }
+  // Post-paint service tail split (#4487). These files are dynamic-imported
+  // from data-loader/country-intel/SignalModal; stable names let the
+  // dist guard prove they stay out of main rather than merely grepping src.
+  // Keep the product catalog independent from its shared cache and
+  // entitlement dependencies. Before this split, Rollup named the shared
+  // cache group `products`, making the post-hydration product task parse
+  // unrelated IndexedDB code alongside the tiny checkout catalog. (#5165)
+  if (id.endsWith('/src/config/products.ts') || id.endsWith('/src/config/products.generated.ts')) {
+    return 'products';
+  }
+  if (id.endsWith('/src/services/persistent-cache.ts')) {
+    return 'persistent-cache';
+  }
+  // persistent-cache and bootstrap both use this helper. Left unassigned,
+  // Rollup puts it in the bootstrap chunk, so persistent-cache imports
+  // bootstrap (Clerk, entitlements, Convex) and the two form a cycle.
+  if (id.endsWith('/src/utils/with-timeout.ts')) {
+    return 'with-timeout';
+  }
+  if (id.endsWith('/src/services/rss.ts')) {
+    return 'rss';
+  }
+  if (id.endsWith('/src/services/trending-keywords.ts')) {
+    return 'trending-keywords';
+  }
+  if (id.endsWith('/src/services/daily-market-brief.ts')) {
+    return 'daily-market-brief';
+  }
+  if (id.endsWith('/src/services/signal-aggregator.ts')) {
+    return 'signal-aggregator';
+  }
+  if (id.endsWith('/src/services/military-vessels.ts')) {
+    return 'military-vessels';
+  }
+  if (id.endsWith('/src/services/cross-module-integration.ts')) {
+    return 'cross-module-integration';
+  }
+  // Generated protobuf/RPC client modules are loaded through
+  // src/services/generated-rpc-clients.ts so real constructors parse only
+  // on first RPC use. Stable names let the eager-chunk guard prove they
+  // stay out of the dashboard entry and HTML modulepreload list. (#4493)
+  const rpcClientMatch = id.match(/\/src\/generated\/client\/worldmonitor\/(.+)\/service_client\.ts$/);
+  if (rpcClientMatch) {
+    return `rpc-client-${rpcClientMatch[1].replace(/_/g, '-').replace(/\//g, '-')}`;
+  }
+  // Co-locate the deck.gl renderer with the deck vendor chunk so
+  // the splitter cannot spread deck's transitive deps
+  // across the DeckGLMap boundary (which formed a circular chunk →
+  // runtime TDZ that crashed the WebGL map into the SVG fallback).
+  if (id.endsWith('/src/components/DeckGLMap.ts')) {
+    return 'deck-stack';
+  }
+  // Co-locate ResilienceWidget with its only runtime importer
+  // (CountryDeepDivePanel, panels-intel). As a standalone chunk its
+  // import() was a second network hop on every deep-dive open, and
+  // filtering middleboxes that stub the *Widget*-named chunk URL with
+  // an empty 200 made the import resolve WITHOUT the export
+  // (Sentry WORLDMONITOR-T6). In-chunk resolution removes that
+  // surface and the waterfall hop; shared deps (resilience-widget-
+  // utils, services/resilience) already live in shared chunks.
+  if (id.endsWith('/src/components/ResilienceWidget.ts')) {
+    return 'panels-intel';
+  }
+  if (id.includes('/src/components/') && id.endsWith('.ts')) {
+    const panelChunk = panelChunkForComponentId(id);
+    if (panelChunk) return panelChunk;
+  }
+  // Give lazy-loaded locale chunks a recognizable prefix so the
+  // service worker can exclude them from precache (en.json is
+  // statically imported into the main bundle).
+  const localeMatch = id.match(/\/locales\/(\w+)\.json$/);
+  if (localeMatch && localeMatch[1] !== 'en') {
+    return `locale-${localeMatch[1]}`;
+  }
+  return null;
+}
+
+// Chunk names worked out from the module graph, by module id, for modules that
+// manualChunkName leaves alone. Filled by inheritChunkNamesPlugin.
+const inheritedChunkNames = new Map<string, string>();
+
+/**
+ * Rolldown leaves an unnamed module that only a lazy panel uses in that panel's
+ * own entry chunk. When the panel itself is named into a cluster, the cluster
+ * then imports the entry chunk and the entry chunk imports the cluster: the kind
+ * of circular chunk that once crashed the WebGL map (runtime TDZ). So an unnamed
+ * module joins a named chunk when every static importer is in it. Modules that
+ * something else also uses stay with Rolldown's shared chunks. The build stops
+ * if a circular chunk is left.
+ */
+function inheritChunkNamesPlugin(): Plugin {
+  return {
+    name: 'wm-inherit-chunk-names',
+    apply: 'build',
+    renderStart() {
+      inheritedChunkNames.clear();
+      const importersOf = new Map<string, readonly string[]>();
+      const owners = new Map<string, string | null>();
+      for (const id of this.getModuleIds()) {
+        const named = manualChunkName(id);
+        if (named) {
+          owners.set(id, named);
+          continue;
+        }
+        const info = this.getModuleInfo(id);
+        const standsAlone = !info || info.isEntry || info.dynamicImporters.length > 0
+          || info.importers.length === 0;
+        if (standsAlone) owners.set(id, null);
+        else importersOf.set(id, info.importers);
+      }
+      // Start optimistic (no owner known yet) and only ever move towards null,
+      // so modules that import each other still settle on their common owner.
+      for (let changed = true; changed;) {
+        changed = false;
+        for (const [id, importers] of importersOf) {
+          const current = owners.get(id);
+          if (current === null) continue;
+          let next: string | null | undefined;
+          for (const importer of importers) {
+            const owner = owners.get(importer);
+            if (owner === undefined) continue;
+            if (next === undefined) next = owner;
+            else if (next !== owner) next = null;
+          }
+          if (next !== current) {
+            owners.set(id, next ?? null);
+            changed = true;
+          }
+        }
+      }
+      for (const id of importersOf.keys()) {
+        const owner = owners.get(id);
+        if (owner) inheritedChunkNames.set(id, owner);
+      }
+    },
+    generateBundle(_options, bundle) {
+      const cycle = findChunkCycle(new Map(Object.values(bundle)
+        .filter((output) => output.type === 'chunk')
+        .map((chunk) => [chunk.fileName, chunk.imports])));
+      if (cycle) {
+        this.error(`circular chunks: ${cycle.join(' -> ')}. Give the modules they share a chunk name in manualChunkName.`);
+      }
+    },
+  };
+}
+
+/** First cycle among static chunk imports, as a path that ends where it began. */
+function findChunkCycle(importsOf: ReadonlyMap<string, readonly string[]>): string[] | null {
+  const finished = new Set<string>();
+  const path: string[] = [];
+  const visit = (chunk: string): string[] | null => {
+    const start = path.indexOf(chunk);
+    if (start !== -1) return [...path.slice(start), chunk];
+    if (finished.has(chunk)) return null;
+    path.push(chunk);
+    for (const imported of importsOf.get(chunk) ?? []) {
+      const cycle = visit(imported);
+      if (cycle) return cycle;
+    }
+    path.pop();
+    finished.add(chunk);
+    return null;
+  };
+  for (const chunk of importsOf.keys()) {
+    const cycle = visit(chunk);
+    if (cycle) return cycle;
+  }
+  return null;
+}
+
 // Brotli at quality 11 over every emitted asset took 14 s and 56 CPU-s of a
 // local dashboard build (576 files, 29 MB) on 2026-12-25. Only deploy and CI
 // builds ship or test those .br files: Docker's nginx serves gzip_static only,
@@ -395,12 +684,15 @@ function dashboardHtmlOutputPlugin(): Plugin {
       }
 
       const [bundleKey, dashboardHtml] = dashboardEntry;
+      // Rolldown ignores additions to `bundle`; a renamed file has to be emitted.
       delete bundle[bundleKey];
-      dashboardHtml.fileName = 'dashboard.html';
-      if (typeof dashboardHtml.source === 'string') {
-        dashboardHtml.source = deferDashboardStylesheetLinks(dashboardHtml.source, bundle);
-      }
-      bundle['dashboard.html'] = dashboardHtml;
+      this.emitFile({
+        type: 'asset',
+        fileName: 'dashboard.html',
+        source: typeof dashboardHtml.source === 'string'
+          ? deferDashboardStylesheetLinks(dashboardHtml.source, bundle)
+          : dashboardHtml.source,
+      });
     },
   };
 }
@@ -1157,7 +1449,7 @@ export default defineConfig(({ mode, command }) => {
     optimizeDeps: {
       // The initial scan misses the ML worker. Discovering its dependency later
       // replaces shared chunks while an open dashboard can still request them.
-      include: ['@xenova/transformers'],
+      include: ['@huggingface/transformers'],
     },
     define: {
       __APP_VERSION__: JSON.stringify(pkg.version),
@@ -1248,6 +1540,7 @@ export default defineConfig(({ mode, command }) => {
       // Must stay after every plugin that serves /api/* in dev.
       devApiSourceGuardPlugin(),
       ...(shouldPrecompressBuild(process.env) ? [brotliPrecompressPlugin()] : []),
+      inheritChunkNamesPlugin(),
       ...(emitPublicSourceMaps ? [] : [stripPrivateSourceMapsPlugin()]),
       ...(isAnalyticsBuildEnabled(process.env) ? [] : [stripStaticUmamiTagsPlugin()]),
       VitePWA({
@@ -1412,6 +1705,11 @@ export default defineConfig(({ mode, command }) => {
     resolve: {
       alias: {
         '@': resolve(__dirname, 'src'),
+        // The ML worker runs on WASM only. The default WebGPU build is twice the
+        // download and its suspendable WASM is slower.
+        'onnxruntime-web/webgpu': 'onnxruntime-web/wasm',
+        '#wasm-single-thread': resolve(__dirname, 'src/shims/satellite-wasm.ts'),
+        '#wasm-multi-thread': resolve(__dirname, 'src/shims/satellite-wasm.ts'),
         child_process: resolve(__dirname, 'src/shims/child-process.ts'),
         'node:child_process': resolve(__dirname, 'src/shims/child-process.ts'),
         '@loaders.gl/worker-utils/dist/lib/process-utils/child-process-proxy.js': resolve(
@@ -1431,8 +1729,8 @@ export default defineConfig(({ mode, command }) => {
       sourcemap: viteSourcemapSetting(process.env),
       // Vite's global threshold accommodates the known lazy GlobeMap bundle.
       // wm-chunk-size-warning-policy keeps the 1200 kB default for every other
-      // chunk so unrelated regressions between 1200 and 2000 kB remain visible.
-      chunkSizeWarningLimit: 2000,
+      // chunk so unrelated regressions between 1200 and 2100 kB remain visible.
+      chunkSizeWarningLimit: 2100,
       // The gzip column in Vite's build report cost 15s per build on CI (about
       // 400 files) and nothing reads it: the bundle budgets gate raw bytes and
       // compute their own sizes, and the brotli plugin writes the shipped .br
@@ -1450,7 +1748,7 @@ export default defineConfig(({ mode, command }) => {
           return deps.filter(d => !LAZY_HTML_PRELOAD_RE.test(d));
         },
       },
-      rollupOptions: {
+      rolldownOptions: {
         onwarn(warning, warn) {
           // onnxruntime-web ships a minified browser bundle that intentionally uses eval.
           // Keep build logs focused by filtering this known third-party warning only.
@@ -1485,194 +1783,21 @@ export default defineConfig(({ mode, command }) => {
           desktopSignIn: resolve(__dirname, 'desktop-sign-in.html'),
         },
         output: {
-          // onlyExplicitManualChunks keeps the panel clusters from forming
-          // cross-chunk cycles. Its side effect: a manual chunk's unmatched
-          // static deps get pulled into the importer chunk — which created a
-          // circular DeckGLMap -> deck-stack -> DeckGLMap chunk (runtime TDZ
-          // "Cannot access 'X' before initialization" that crashed the WebGL map
-          // into the SVG fallback). Fixed by co-locating the DeckGLMap renderer
-          // into the 'deck-stack' chunk below so deck deps never split across the
-          // DeckGLMap boundary.
-          onlyExplicitManualChunks: true,
-          manualChunks(id) {
-            // Keep the existing secondary-flow chunk stable when standalone
-            // entries stop sharing panel dependencies with the dashboard.
-            if (id.endsWith('/src/services/checkout.ts')) {
-              return 'checkout';
-            }
-            // Give the layered dashboard stylesheet a CSS-only chunk. Vite folds a
-            // CSS-only chunk into each importing entry's own CSS, so dashboard.html
-            // links it. Left inside a shared JavaScript chunk it inherited that
-            // chunk's name (debugbear-rum-*.css) and could lose its link: Vite 6
-            // caches each chunk's CSS list across HTML entries, and the main entry
-            // chunk is also imported by App and live-channels, so the cached list
-            // can omit CSS another entry reached first. The preload helper then
-            // fetched the stylesheet for import('./App'), and a failed download
-            // aborted the dashboard boot (WORLDMONITOR-XT). Guarded by
-            // tests/dashboard-critical-css.test.mjs.
-            if (id.endsWith('/src/styles/base-layer.css')) {
-              return 'dashboard-styles';
-            }
-            if (id.includes('node_modules')) {
-              if (id.includes('/@xenova/transformers/')) {
-                return 'transformers';
-              }
-              if (id.includes('/onnxruntime-web/')) {
-                return 'onnxruntime';
-              }
-              // NOTE: chunk names below MUST match entries in LAZY_HTML_PRELOAD_CHUNKS
-              // (top of file). The resolveDependencies filter relies on this string
-              // identity; renaming here without updating the constant silently
-              // re-eagerises the WebGL stack into the entry HTML's modulepreload list.
-              if (id.includes('/maplibre-gl/')) {
-                return 'maplibre';
-              }
-              if (id.includes('/pmtiles/') || id.includes('/@protomaps/basemaps/')) {
-                return 'protomaps';
-              }
-              if (id.includes('/h3-js/')) {
-                return 'h3-js';
-              }
-              if (
-                id.includes('/@deck.gl/')
-                || id.includes('/@luma.gl/')
-                || id.includes('/@loaders.gl/')
-                || id.includes('/@math.gl/')
-              ) {
-                return 'deck-stack';
-              }
-              if (id.includes('/topojson-client/')) {
-                return 'topojson';
-              }
-              if (id.includes('/@sentry/') || id.includes('/@sentry-internal/')) {
-                return 'sentry';
-              }
-              if (id.includes('/@clerk/clerk-js/')) {
-                // Clerk remains a runtime dynamic import; the stable chunk name
-                // lets Workbox keep the large auth SDK out of precache.
-                return 'clerk';
-              }
-            }
-            // Large static config DATA TABLE (~62KB) with only lazy consumers
-            // (search/map/globe/tech-hub services). Isolating it keeps it off the
-            // eager entry now that the @/config barrel no longer re-exports its
-            // values and data-loader lazy-loads the tech-activity chain. Pure
-            // data (type-only imports) → no unmatched-static-dep circular risk. (#4404)
-            if (id.endsWith('/src/config/tech-geo.ts')) {
-              return 'tech-geo-data';
-            }
-            // airports table (~14KB) — only consumer is the lazy AviationCommandBar
-            // (imports directly); kept off the eager @/config barrel above. (#4404)
-            if (id.endsWith('/src/config/airports.ts')) {
-              return 'airports-data';
-            }
-            // ai-datacenters table (~86KB) — consumers (map/globe/search) import
-            // directly and are lazy; related-assets lazy-imports it. Kept off the
-            // eager @/config barrel above. (#4404)
-            if (id.endsWith('/src/config/ai-datacenters.ts')) {
-              return 'ai-datacenters-data';
-            }
-            // geo-map table bulk (~150KB: UNDERSEA_CABLES + NUCLEAR_FACILITIES +
-            // ECONOMIC_CENTERS/SPACEPORTS/CRITICAL_MINERALS/SANCTIONED_*/MAP_URLS).
-            // Map/globe/search consumers import directly (lazy); the eager
-            // related-assets/infrastructure-cascade/cable-activity chains
-            // lazy-cache it. Kept off the eager @/config barrel above. (#4404)
-            if (id.endsWith('/src/config/geo-map.ts') || id.endsWith('/shared/nuclear-facilities-data.ts')) {
-              return 'geo-map-data';
-            }
-            // Military-bases bulk (~48KB MILITARY_BASES_EXPANDED + merged
-            // MILITARY_BASES). geo.ts no longer imports it; eager consumers
-            // (country-intel, related-assets, data-loader→military-surge)
-            // lazy-load it via dynamic import. Kept off the eager @/config
-            // barrel. Co-chunk both files so the merged list and its raw data
-            // ship together off the entry chunk. (#4478)
-            if (id.endsWith('/src/config/military-bases.ts') || id.endsWith('/src/config/bases-expanded.ts')
-                || id.endsWith('/shared/military-bases-data.js')) {
-              return 'military-bases-data';
-            }
-            // Correlation engine (engine + 4 adapters) is dynamic-imported at its
-            // post-loadAllData run site in App.ts (#4486), so it already forms a lazy
-            // chunk; this rule only gives that chunk a STABLE name — the dir-index
-            // would otherwise emit an ambiguous `index-*.js` the eager-chunk guard
-            // can't pin. Naming only; the deferral is the call-site import().
-            if (id.includes('/src/services/correlation-engine/')) {
-              return 'correlation-engine';
-            }
-            // Post-paint service tail split (#4487). These files are dynamic-imported
-            // from data-loader/country-intel/SignalModal; stable names let the
-            // dist guard prove they stay out of main rather than merely grepping src.
-            // Keep the product catalog independent from its shared cache and
-            // entitlement dependencies. Before this split, Rollup named the shared
-            // cache group `products`, making the post-hydration product task parse
-            // unrelated IndexedDB code alongside the tiny checkout catalog. (#5165)
-            if (id.endsWith('/src/config/products.ts') || id.endsWith('/src/config/products.generated.ts')) {
-              return 'products';
-            }
-            if (id.endsWith('/src/services/persistent-cache.ts')) {
-              return 'persistent-cache';
-            }
-            // persistent-cache and bootstrap both use this helper. Left unassigned,
-            // Rollup puts it in the bootstrap chunk, so persistent-cache imports
-            // bootstrap (Clerk, entitlements, Convex) and the two form a cycle.
-            if (id.endsWith('/src/utils/with-timeout.ts')) {
-              return 'with-timeout';
-            }
-            if (id.endsWith('/src/services/rss.ts')) {
-              return 'rss';
-            }
-            if (id.endsWith('/src/services/trending-keywords.ts')) {
-              return 'trending-keywords';
-            }
-            if (id.endsWith('/src/services/daily-market-brief.ts')) {
-              return 'daily-market-brief';
-            }
-            if (id.endsWith('/src/services/signal-aggregator.ts')) {
-              return 'signal-aggregator';
-            }
-            if (id.endsWith('/src/services/military-vessels.ts')) {
-              return 'military-vessels';
-            }
-            if (id.endsWith('/src/services/cross-module-integration.ts')) {
-              return 'cross-module-integration';
-            }
-            // Generated protobuf/RPC client modules are loaded through
-            // src/services/generated-rpc-clients.ts so real constructors parse only
-            // on first RPC use. Stable names let the eager-chunk guard prove they
-            // stay out of the dashboard entry and HTML modulepreload list. (#4493)
-            const rpcClientMatch = id.match(/\/src\/generated\/client\/worldmonitor\/(.+)\/service_client\.ts$/);
-            if (rpcClientMatch) {
-              return `rpc-client-${rpcClientMatch[1].replace(/_/g, '-').replace(/\//g, '-')}`;
-            }
-            // Co-locate the deck.gl renderer with the deck vendor chunk so
-            // onlyExplicitManualChunks cannot split deck's transitive deps
-            // across the DeckGLMap boundary (which formed a circular chunk →
-            // runtime TDZ that crashed the WebGL map into the SVG fallback).
-            if (id.endsWith('/src/components/DeckGLMap.ts')) {
-              return 'deck-stack';
-            }
-            // Co-locate ResilienceWidget with its only runtime importer
-            // (CountryDeepDivePanel, panels-intel). As a standalone chunk its
-            // import() was a second network hop on every deep-dive open, and
-            // filtering middleboxes that stub the *Widget*-named chunk URL with
-            // an empty 200 made the import resolve WITHOUT the export
-            // (Sentry WORLDMONITOR-T6). In-chunk resolution removes that
-            // surface and the waterfall hop; shared deps (resilience-widget-
-            // utils, services/resilience) already live in shared chunks.
-            if (id.endsWith('/src/components/ResilienceWidget.ts')) {
-              return 'panels-intel';
-            }
-            if (id.includes('/src/components/') && id.endsWith('.ts')) {
-              const panelChunk = panelChunkForComponentId(id);
-              if (panelChunk) return panelChunk;
-            }
-            // Give lazy-loaded locale chunks a recognizable prefix so the
-            // service worker can exclude them from precache (en.json is
-            // statically imported into the main bundle).
-            const localeMatch = id.match(/\/locales\/(\w+)\.json$/);
-            if (localeMatch && localeMatch[1] !== 'en') {
-              return `locale-${localeMatch[1]}`;
-            }
-            return undefined;
+          // includeDependenciesRecursively: false keeps the panel clusters from
+          // forming cross-chunk cycles, and keeps a named chunk from pulling its
+          // dependencies in with it (deck-stack would take the whole dashboard).
+          // Its side effect: a named chunk's unmatched static deps stay with the
+          // importer, which once created a circular DeckGLMap -> deck-stack ->
+          // DeckGLMap chunk (runtime TDZ "Cannot access 'X' before initialization"
+          // that crashed the WebGL map into the SVG fallback). Fixed by co-locating
+          // the DeckGLMap renderer into the 'deck-stack' chunk below so deck deps
+          // never split across the DeckGLMap boundary.
+          codeSplitting: {
+            includeDependenciesRecursively: false,
+            groups: [{
+              name: (id: string) => manualChunkName(id) ?? inheritedChunkNames.get(id) ?? null,
+              debugName: 'named-chunks',
+            }],
           },
         },
       },
