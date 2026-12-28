@@ -81,7 +81,7 @@ afterEach(() => {
   }
 });
 
-describe.sequential("validateUserApiKey negative caching", () => {
+describe("validateUserApiKey negative caching", () => {
   test("throws unavailable on transient failure, then authenticates after backoff clear", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const harness = installHttpHarness([

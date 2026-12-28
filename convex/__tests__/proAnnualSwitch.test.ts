@@ -638,7 +638,7 @@ describe("switch action", () => {
       previewChangePlan.mockResolvedValue(discountedPreview());
       changePlan.mockResolvedValue(undefined);
       await run(t, accepted);
-      const readTimeouts = [retrieve.mock.calls[0]![1], previewChangePlan.mock.calls[0]![2]]
+      const readTimeouts = [retrieve.mock.calls[0]![2], previewChangePlan.mock.calls[0]![2]]
         .map((opts) => (opts as { timeout?: number } | undefined)?.timeout);
       for (const ms of readTimeouts) {
         expect(typeof ms).toBe("number");
