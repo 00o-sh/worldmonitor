@@ -1239,7 +1239,7 @@ async function getAuthToken(): Promise<string | null> {
     token = await c.session?.getToken({ template: 'convex' }).catch(() => null)
       ?? await c.session?.getToken().catch(() => null);
   }
-  return token;
+  return token ?? null;
 }
 
 /**

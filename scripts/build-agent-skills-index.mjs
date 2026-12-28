@@ -26,7 +26,7 @@ import {
 import { createHash } from 'node:crypto';
 import { basename, resolve, dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import yaml from 'js-yaml';
+import { load as loadYaml } from 'js-yaml';
 
 const __filename = fileURLToPath(import.meta.url);
 const ROOT = resolve(dirname(__filename), '..');
@@ -270,7 +270,7 @@ export function materializePluginSkills({
 export function parseFrontmatter(md) {
   const match = FRONTMATTER_RE.exec(md);
   if (!match) return {};
-  const parsed = yaml.load(match[1]);
+  const parsed = loadYaml(match[1]);
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error('Frontmatter must be a YAML mapping');
   }

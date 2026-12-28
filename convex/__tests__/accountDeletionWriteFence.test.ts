@@ -41,7 +41,7 @@ const rejected = async (request: Promise<unknown>) => {
     () => { throw new Error("expected the write fence to reject"); },
     (err: unknown) => err,
   );
-  expect(JSON.parse(String((error as { data?: unknown }).data))).toEqual({
+  expect((error as { data?: unknown }).data).toEqual({
     kind: "ACCOUNT_DELETION_IN_PROGRESS",
   });
 };

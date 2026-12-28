@@ -1,4 +1,6 @@
-import Anthropic from '@anthropic-ai/sdk';
+import { APIError, BaseAnthropic } from '@anthropic-ai/sdk';
+import type Anthropic from '@anthropic-ai/sdk';
+import { Messages } from '@anthropic-ai/sdk/resources/messages';
 import { anyAbortSignal } from '../../api/_abort-signal.js';
 
 // Direct Anthropic Messages API provider for llm.ts. It is never part of the
@@ -66,8 +68,14 @@ export function toAnthropicMessages(messages: AnthropicChatMessage[]): {
   return { system: system.join('\n\n'), messages: out };
 }
 
-function createClient(apiKey: string): Anthropic {
-  return new Anthropic({
+// Messages only. The full `Anthropic` client brings every API resource and tool
+// runner into each edge function (about 375 KB minified with SDK 1.x).
+class AnthropicMessagesClient extends BaseAnthropic {
+  readonly messages: Messages = new Messages(this);
+}
+
+function createClient(apiKey: string): AnthropicMessagesClient {
+  return new AnthropicMessagesClient({
     apiKey,
     maxRetries: 0,
     fetch: (...args: Parameters<typeof fetch>) => globalThis.fetch(...args),
@@ -195,7 +203,7 @@ export async function* anthropicStream(opts: {
 
 /** HTTP status and a bounded message for an Anthropic API error, else null. */
 export function getAnthropicErrorStatus(err: unknown): { status: number; body: string } | null {
-  if (err instanceof Anthropic.APIError && typeof err.status === 'number') {
+  if (err instanceof APIError && typeof err.status === 'number') {
     return { status: err.status, body: String(err.message ?? '').slice(0, 300) };
   }
   return null;

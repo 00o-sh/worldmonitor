@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { after, afterEach, before, describe, it } from 'node:test';
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import { BrowserClient, Scope } from '@sentry/browser';
 import type { BrowserOptions, ErrorEvent } from '@sentry/browser';
@@ -46,6 +46,9 @@ before(async () => {
         name: 'capture-sentry-upload-options',
         setup(bundler) {
           bundler.onResolve({ filter: /^@sentry\/vite-plugin$/ }, () => ({ path: 'sentry-upload', namespace: 'test' }));
+          // Both configs import scripts/shared, whose @noble/hashes 2 is the root copy;
+          // pro-test hoists a wallet package's 1.x copy that has no `.js` paths.
+          bundler.onResolve({ filter: /^@noble\/hashes\// }, ({ path }) => ({ path: fileURLToPath(import.meta.resolve(path)), external: true }));
           bundler.onLoad({ filter: /.*/, namespace: 'test' }, () => ({
             contents: 'export const sentryVitePlugin = options => ({ name: "sentry-upload", options });',
           }));
@@ -101,7 +104,7 @@ describe('Sentry build and event release contract', () => {
           observed.push(event.exception.values[0].value.length);
           return options.beforeSend(event, hint);
         },
-        transport: () => ({ send: async envelope => { sent.push(envelope[1][0][1]); return { statusCode: 200 }; }, flush: async () => true }),
+        transport: () => ({ send: async envelope => { sent.push(...envelope[1].filter(([header]) => header.type === 'event').map(([, event]) => event)); return { statusCode: 200 }; }, flush: async () => true }),
       });
       for (const value of [
         'Unexpected application error /assets/' + 'a-'.repeat(100000) + '!',

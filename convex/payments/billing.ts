@@ -4680,7 +4680,7 @@ async function awaitPlanChangeOutcome(
     if (remainingMs <= 0) return "unconfirmed";
     const options = { timeout: Math.min(PLAN_CHANGE_CONFIRM_READ_TIMEOUT_MS, remainingMs) };
     const [subscription, payments] = await Promise.allSettled([
-      client.subscriptions.retrieve(dodoSubscriptionId, options),
+      client.subscriptions.retrieve(dodoSubscriptionId, undefined, options),
       listPlanChangePayments(client, dodoSubscriptionId, since, options),
     ]);
     if (subscription.status === "fulfilled" && subscription.value?.product_id === toProductId) return "applied";
@@ -4920,7 +4920,7 @@ export async function runPlanChange(
     // payments already in it belong to earlier attempts.
     paymentsSince = new Date(Date.now() - PLAN_CHANGE_PAYMENT_SKEW_MS).toISOString();
     const [remoteRead, recheck, priorPayments] = await Promise.allSettled([
-      client.subscriptions.retrieve(candidate.dodoSubscriptionId, readOptions),
+      client.subscriptions.retrieve(candidate.dodoSubscriptionId, undefined, readOptions),
       // The same body as the changePlan below, so the re-checked charge is the one it would make.
       acceptedCharge
         ? client.subscriptions.previewChangePlan(candidate.dodoSubscriptionId, params, readOptions)

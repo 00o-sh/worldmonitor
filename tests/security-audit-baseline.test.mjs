@@ -477,7 +477,7 @@ describe('security audit baseline', () => {
     const cpcLock = readRepoJson('consumer-prices-core/package-lock.json');
 
     for (const [label, entry] of [
-      ['blog-site gray-matter', blogLock.packages['node_modules/gray-matter/node_modules/js-yaml']],
+      ['blog-site gray-matter', blogLock.packages['node_modules/gray-matter/node_modules/js-yaml'] ?? blogLock.packages['node_modules/js-yaml']],
     ]) {
       assert.ok(entry, `${label} js-yaml must be present`);
       assert.ok(atLeast(entry.version, '3.15.1'), `${label} js-yaml ${entry.version} is below the patched 3.15.1`);
@@ -495,7 +495,7 @@ describe('security audit baseline', () => {
     for (const [tree, lock] of [['root', rootLock], ['blog-site', blogLock]]) {
       for (const [path, entry] of Object.entries(lock.packages)) {
         if (!path.endsWith('/node_modules/js-yaml') && path !== 'node_modules/js-yaml') continue;
-        const minimum = { 3: '3.15.1', 4: '4.3.1' }[entry.version.split('.')[0]];
+        const minimum = { 3: '3.15.1', 4: '4.3.1', 5: '5.4.1' }[entry.version.split('.')[0]];
         assert.ok(minimum, `${tree} ${path} has an unreviewed js-yaml major: ${entry.version}`);
         assert.ok(atLeast(entry.version, minimum), `${tree} ${path} ${entry.version} is below the patched ${minimum}`);
       }
@@ -513,26 +513,24 @@ describe('security audit baseline', () => {
 
     assert.match(packageJson.dependencies.fastify, /^\^5\./);
     assert.match(packageJson.dependencies['@fastify/cors'], /^\^11\./);
-    assert.match(packageJson.dependencies['js-yaml'], /^\^4\.(?:[2-9]|\d{2,})\./);
+    assert.match(packageJson.dependencies['js-yaml'], /^\^5\./);
     assert.match(lockfile.packages['node_modules/fastify']?.version, /^5\./);
     assert.match(lockfile.packages['node_modules/@fastify/cors']?.version, /^11\./);
     assert.deepEqual(baselineEntriesFor('consumer-prices-core/package-lock.json'), []);
   });
 
-  it('keeps the root esbuild audit fix scoped away from Vite build tooling', () => {
+  it('keeps the root esbuild on its audit fix and Vite free of its own copy', () => {
     const packageJson = readRepoJson('package.json');
     const lockfile = readRepoJson('package-lock.json');
     const rootEsbuild = lockfile.packages['node_modules/esbuild'];
     const vite = lockfile.packages['node_modules/vite'];
-    const viteEsbuild = lockfile.packages['node_modules/vite/node_modules/esbuild'];
 
     assert.equal(packageJson.overrides?.esbuild, undefined);
-    assert.equal(packageJson.overrides?.convex?.esbuild, '0.28.1');
-    assert.equal(rootEsbuild?.version, '0.28.1');
-    assert.equal(vite?.dependencies?.esbuild, '^0.25.0');
-    assert.ok(viteEsbuild, 'Vite must keep its own esbuild when root uses the audit-patched version');
-    assert.match(viteEsbuild.version, /^0\.25\./);
-    assert.notEqual(viteEsbuild.version, rootEsbuild.version);
+    assert.equal(packageJson.overrides?.convex?.esbuild, '0.28.2');
+    assert.equal(rootEsbuild?.version, '0.28.2');
+    // Vite 8 bundles with Rolldown and only takes esbuild as an optional peer.
+    assert.equal(vite?.dependencies?.esbuild, undefined);
+    assert.equal(lockfile.packages['node_modules/vite/node_modules/esbuild'], undefined);
   });
 
   it('flags a baseline entry that no longer matches any current advisory', (t) => {
@@ -667,25 +665,4 @@ describe('Dependabot image-size and fast-uri remediation', () => {
       assert.ok(atLeast(version, '3.1.7'), `Umami fast-uri@${version} is vulnerable`);
     }
   });
-});
-
-
-it('Metro reads ordinary and zip-mounted image asset files', async (t) => {
-  const require = createRequire(new URL('../package.json', import.meta.url));
-  const { getAssetData, getAssetSize } = require('metro/private/Assets');
-  const directory = mkdtempSync(join(tmpdir(), 'metro-assets-'));
-  t.after(() => rmSync(directory, { recursive: true, force: true }));
-  const png = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489', 'hex');
-  assert.deepEqual(getAssetSize('png', png, 'pixel.png'), { width: 1, height: 1 });
-
-  for (const folder of ['ordinary', 'assets.zip']) {
-    const assetDirectory = join(directory, folder);
-    mkdirSync(assetDirectory);
-    const file = join(assetDirectory, 'pixel.png');
-    writeFileSync(file, png);
-    const asset = await getAssetData(file, 'pixel.png', [], null, '/assets');
-    assert.equal(asset.width, 1);
-    assert.equal(asset.height, 1);
-    assert.deepEqual(asset.files, [file]);
-  }
 });

@@ -5,7 +5,7 @@ export type ClerkUserStateUpdate = ClerkUserState | ((current: ClerkUserState) =
 export type ClerkUserStateSetter = (update: ClerkUserStateUpdate) => void;
 
 export type ClerkUserStateSource = {
-  user: UserResource | null;
+  user: UserResource | null | undefined;
   addListener(cb: () => void): () => void;
 };
 

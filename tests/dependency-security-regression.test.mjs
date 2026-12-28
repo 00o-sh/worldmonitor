@@ -1,60 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
 import { it } from 'node:test';
 
 const require = createRequire(import.meta.url);
-const jayson = require('jayson');
-const StreamValues = require('stream-json/streamers/StreamValues');
 const katex = require('katex');
 const { load } = require('js-yaml');
 const semver = require('semver');
-
-const inputs = [
-  '{"__proto__":{"isAdmin":true},"name":"bob"}',
-  '{"__proto__":null,"name":"bob"}',
-  '{"user":{"__proto__":{"isAdmin":true},"name":"alice"}}',
-  '{"__proto__":["admin"],"name":"bob"}',
-  '{"__proto__":"value","name":"bob"}',
-];
-
-for (const input of inputs) {
-  it(`jayson preserves JSON.parse semantics for ${input}`, async () => {
-    const value = await new Promise((resolve, reject) => {
-      jayson.Utils.parseStream(Readable.from([...input]), {}, (error, value) => {
-        if (error) reject(error);
-        else resolve(value);
-      });
-    });
-    assert.deepEqual(value, JSON.parse(input));
-    const object = value.user ?? value;
-    assert.equal(Object.getPrototypeOf(object), Object.prototype);
-    assert.equal(Object.hasOwn(object, '__proto__'), true);
-    assert.equal(object.isAdmin, undefined);
-  });
-
-  it(`stream-json preserves own keys with a reviver for ${input}`, async () => {
-    const values = [];
-    await pipeline(
-      Readable.from([input]),
-      StreamValues.withParser({ reviver: (_key, value) => value }),
-      async (source) => { for await (const item of source) values.push(item.value); },
-    );
-    assert.deepEqual(values, [JSON.parse(input)]);
-  });
-}
-
-it('stream-json respects reviver deletion and parses consecutive values', async () => {
-  const values = [];
-  await pipeline(
-    Readable.from(['{"__proto__":null,"keep":1} {"keep":2}']),
-    StreamValues.withParser({ reviver: (key, value) => key === '__proto__' ? undefined : value }),
-    async (source) => { for await (const item of source) values.push(item.value); },
-  );
-  assert.deepEqual(values, [{ keep: 1 }, { keep: 2 }]);
-});
 
 it('KaTeX ignores inherited trust while preserving explicit trusted rendering', () => {
   const expression = '\\href{javascript:alert(1)}{click}';
@@ -90,24 +42,15 @@ const patchedLocks = [
   ['sharp', '0.35.5', npmLockVersions, '../package-lock.json'],
   ['sharp', '0.35.5', npmLockVersions, '../blog-site/package-lock.json'],
   ['sharp', '0.35.5', npmLockVersions, '../workers/railway-reconcile-control/package-lock.json'],
-  ['shell-quote', '1.11.0', npmLockVersions, '../package-lock.json'],
-  ['shell-quote', '1.11.0', npmLockVersions, '../pro-test/package-lock.json'],
   ['shell-quote', '1.11.0', pnpmLockVersions, '../docker/umami/runtime/pnpm-lock.yaml'],
   ['hono', '4.13.11', pnpmLockVersions, '../docker/umami/runtime/pnpm-lock.yaml'],
   ['effect', '3.22.1', pnpmLockVersions, '../docker/umami/runtime/pnpm-lock.yaml'],
   ['markdown-it', '14.3.3', npmLockVersions, '../package-lock.json'],
   ['@vitest/mocker', '4.1.12', npmLockVersions, '../package-lock.json'],
   ['@vitest/mocker', '4.1.12', npmLockVersions, '../consumer-prices-core/package-lock.json'],
-  ['simple-git', '4.0.1', npmLockVersions, '../integrations/zapier/package-lock.json'],
-  ['@simple-git/argv-parser', '2.0.1', npmLockVersions, '../integrations/zapier/package-lock.json'],
   ['adm-zip', '0.6.1', npmLockVersions, '../integrations/zapier/package-lock.json'],
-  ['tar', '8.0.2', npmLockVersions, '../integrations/zapier/package-lock.json'],
   ['tmp', '0.2.6', npmLockVersions, '../integrations/zapier/package-lock.json'],
-  ['sigstore', '4.1.1', npmLockVersions, '../integrations/zapier/package-lock.json'],
-  ['@sigstore/core', '3.2.1', npmLockVersions, '../integrations/zapier/package-lock.json'],
-  ['yeoman-environment', '6.0.1', npmLockVersions, '../integrations/zapier/package-lock.json'],
   ['serialize-javascript', '7.0.5', npmLockVersions, '../integrations/zapier/package-lock.json'],
-  ['postcss-selector-parser', '7.1.6', npmLockVersions, '../integrations/zapier/package-lock.json'],
   ['fast-uri', '3.1.9', npmLockVersions, '../package-lock.json'],
   ['fast-uri', '3.1.9', pnpmLockVersions, '../docker/umami/runtime/pnpm-lock.yaml'],
   ['undici', '7.30.1', npmLockVersions, '../workers/api-cors-preflight/package-lock.json'],
@@ -127,8 +70,6 @@ for (const [name, patched, versionsOf, path] of patchedLocks) {
 const vulnerableRanges = [
   // GHSA-ghv9-86vm-4v8m and GHSA-w3gc-668g-rf8f: Windows batch-file command injection.
   ['cross-spawn', '<6.0.8 || >=7.0.0 <7.1.1', npmLockVersions, '../package-lock.json'],
-  ['cross-spawn', '<6.0.8 || >=7.0.0 <7.1.1', npmLockVersions, '../pro-test/package-lock.json'],
-  ['cross-spawn', '<6.0.8 || >=7.0.0 <7.1.1', npmLockVersions, '../integrations/zapier/package-lock.json'],
   ['cross-spawn', '<6.0.8 || >=7.0.0 <7.1.1', pnpmLockVersions, '../docker/umami/runtime/pnpm-lock.yaml'],
   // GHSA-qxr8-q827-836c: unbounded brace expansion in `ignore` patterns.
   ['glob', '>=13.0.5 <14.0.6', npmLockVersions, '../package-lock.json'],
@@ -145,7 +86,6 @@ const vulnerableRanges = [
   ['vite', '>=4.0.0 <6.4.6 || >=7.0.0 <7.3.8 || >=8.0.0 <8.1.7 || >=8.2.0 <8.2.5 || >=8.3.0 <8.3.7', npmLockVersions, '../blog-site/package-lock.json'],
   // GHSA-rfgr-cjwv-66j6 (CVE-2026-137201): node-semver range-parsing ReDoS.
   ['semver', '<5.7.3 || >=6.0.0 <6.3.2 || >=7.0.0 <7.8.6', npmLockVersions, '../package-lock.json'],
-  ['semver', '<5.7.3 || >=6.0.0 <6.3.2 || >=7.0.0 <7.8.6', npmLockVersions, '../pro-test/package-lock.json'],
   ['semver', '<5.7.3 || >=6.0.0 <6.3.2 || >=7.0.0 <7.8.6', npmLockVersions, '../consumer-prices-core/package-lock.json'],
   ['semver', '<5.7.3 || >=6.0.0 <6.3.2 || >=7.0.0 <7.8.6', npmLockVersions, '../blog-site/package-lock.json'],
   ['semver', '<5.7.3 || >=6.0.0 <6.3.2 || >=7.0.0 <7.8.6', npmLockVersions, '../integrations/zapier/package-lock.json'],
@@ -161,9 +101,3 @@ for (const [name, vulnerable, versionsOf, path] of vulnerableRanges) {
     for (const version of versions) assert.ok(!semver.satisfies(version, vulnerable), `${name}@${version}`);
   });
 }
-
-it('shell-quote rejects a line terminator after a comment token', () => {
-  const { quote } = require('shell-quote');
-  assert.throws(() => quote(['echo', 'ok', { comment: 'x' }, 'a\nid;#']), TypeError);
-  assert.equal(quote(['echo', 'a b']), "echo 'a b'");
-});

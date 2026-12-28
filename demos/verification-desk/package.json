@@ -21,10 +21,10 @@
     "deck": "node scripts/install-deck.mjs"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.91.1",
-    "@heygen/liveavatar-web-sdk": "^0.0.19",
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@heygen/liveavatar-web-sdk": "^0.0.24",
     "esbuild": "^0.28.2",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.16"
   },
   "overrides": {
     "events": "npm:@unabandoned/events@^3.3.8"

@@ -1,6 +1,6 @@
-import { hmac } from '@noble/hashes/hmac';
-import { bytesToHex } from '@noble/hashes/utils';
-import { sha256 } from '@noble/hashes/sha256';
+import { hmac } from '@noble/hashes/hmac.js';
+import { bytesToHex } from '@noble/hashes/utils.js';
+import { sha256 } from '@noble/hashes/sha2.js';
 
 /**
  * story-identity — the ONE similarity definition for "are these the same

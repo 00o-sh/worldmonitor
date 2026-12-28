@@ -17,7 +17,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use keyring::Entry;
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
@@ -477,7 +477,7 @@ fn save_vault(cache: &HashMap<String, String>) -> Result<VaultStorage, String> {
 
 fn generate_local_token() -> String {
     let mut buf = [0u8; 32];
-    getrandom::getrandom(&mut buf).expect("OS CSPRNG unavailable");
+    getrandom::fill(&mut buf).expect("OS CSPRNG unavailable");
     buf.iter().map(|b| format!("{b:02x}")).collect()
 }
 

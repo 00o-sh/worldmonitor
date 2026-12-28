@@ -832,7 +832,7 @@ describe('proto codegen workflow trust boundaries (#3340)', () => {
     assertNoLaterValidatorSteps(generation.steps, exactHeadStepName);
     assert.equal(
       generation.steps?.find((step) => step.uses?.startsWith('actions/upload-artifact@'))?.uses,
-      'actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f',
+      'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9',
     );
     assert.equal(
       internal.steps?.find((step) => step.uses?.startsWith('actions/download-artifact@'))?.uses,

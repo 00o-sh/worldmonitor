@@ -385,7 +385,7 @@ describe('Railway Native Deploy Health workflow', () => {
     const drift = workflow.jobs.monitor;
     const driftCheckout = steps(drift).find((step) => step.uses?.startsWith('actions/checkout@'));
     assert.ok(driftCheckout);
-    assert.equal(driftCheckout.uses, 'actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803');
+    assert.equal(driftCheckout.uses, 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1');
     assert.equal(driftCheckout.with?.['fetch-depth'], 0);
     assert.equal(driftCheckout.with?.filter, 'blob:none');
     assert.equal(driftCheckout.with?.ref, undefined);

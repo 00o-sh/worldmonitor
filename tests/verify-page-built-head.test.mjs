@@ -34,7 +34,7 @@ describe('built /verify page head', { skip: shouldSkipBuiltOutput(builtVerify) }
     for (const ref of refs) {
       assert.doesNotMatch(
         ref,
-        /dashboard-styles|runtime|deckgl|deck-stack|maplibre|\/App[-.]/i,
+        /dashboard-styles|(?<!rolldown-)runtime|deckgl|deck-stack|maplibre|\/App[-.]/i,
         `/verify must stay isolated from dashboard runtime/map chunks, found ${ref}`,
       );
     }

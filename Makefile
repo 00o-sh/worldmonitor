@@ -15,7 +15,7 @@ GO_PRIVATE := GOPRIVATE=github.com/SebastienMelki
 GO_INSTALL := $(GO_PROXY) $(GO_PRIVATE) go install
 
 # Required tool versions
-BUF_VERSION := v1.64.0
+BUF_VERSION := v1.76.0
 SEBUF_VERSION := v0.11.1
 
 help: ## Show this help message

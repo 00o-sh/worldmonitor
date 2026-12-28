@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Generate a TELEGRAM_SESSION (GramJS StringSession) for the Railway Telegram OSINT poller.
+ * Generate a TELEGRAM_SESSION (teleproto StringSession) for the Railway Telegram OSINT poller.
  *
  * Usage (local only):
  *   cd scripts
@@ -11,8 +11,8 @@
  *   Prints TELEGRAM_SESSION=... to stdout.
  */
 
-import { TelegramClient } from 'telegram';
-import { StringSession } from 'telegram/sessions/index.js';
+import { TelegramClient } from 'teleproto';
+import { StringSession } from 'teleproto/sessions';
 import readline from 'node:readline/promises';
 import { stdin as input, stdout as output } from 'node:process';
 

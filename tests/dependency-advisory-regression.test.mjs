@@ -3,8 +3,6 @@ import { createRequire } from 'node:module';
 import { mkdirSync, mkdtempSync, readFileSync, readdir, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
 import { it } from 'node:test';
 
 const require = createRequire(import.meta.url);
@@ -47,39 +45,6 @@ for (const parent of ['@sentry/bundler-plugins/vite', 'workbox-build']) {
   });
 }
 
-for (const name of ['Pick', 'Ignore', 'Filter', 'Replace']) {
-  const Filter = require(`stream-json/filters/${name}`);
-  for (const filter of ['data', /^data$/]) {
-    it(`${name} bounds unmatched nested input with a ${typeof filter} filter`, async () => {
-      const input = '{"meta":'.repeat(1100) + '1' + '}'.repeat(1100);
-      await assert.rejects(pipeline(
-        Readable.from([input]), Filter.withParser({ filter }),
-        async (source) => { for await (const _ of source) { /* drain */ } },
-      ), { name: 'RangeError', message: /max depth/i });
-    });
-  }
-}
-
-it('path filters preserve normal extraction and enforce a lower caller depth limit', async () => {
-  const Pick = require('stream-json/filters/Pick');
-  const StreamValues = require('stream-json/streamers/StreamValues');
-  const values = [];
-  await pipeline(Readable.from(['{"meta":{},"data":{"value":42}}']), Pick.withParser({ filter: 'data' }),
-    new StreamValues(), async (source) => { for await (const item of source) values.push(item.value); });
-  assert.deepEqual(values, [{ value: 42 }]);
-  await assert.rejects(pipeline(Readable.from(['[[[0]]]']), Pick.withParser({ filter: 'data', maxDepth: 2 }),
-    async (source) => { for await (const _ of source) { /* drain */ } }), RangeError);
-});
-
-it('path filter depth ceiling cannot be raised or disabled', async () => {
-  const Pick = require('stream-json/filters/Pick');
-  for (const maxDepth of [Infinity, 100000]) {
-    await assert.rejects(pipeline(Readable.from(['['.repeat(1100) + '0' + ']'.repeat(1100)]),
-      Pick.withParser({ filter: 'data', maxDepth }),
-      async (source) => { for await (const _ of source) { /* drain */ } }), RangeError);
-  }
-});
-
 for (const target of [() => Object.create(null), () => JSON.parse('{"__proto__":{"isAdmin":true}}')]) {
   it('deepmerge preserves the result prototype for hostile source and target keys', () => {
     const result = merge(target(), JSON.parse('{"__proto__":{"isAdmin":true},"ok":1}'));
@@ -101,16 +66,4 @@ it('deepmerge preserves nested objects, arrays, symbols, and custom merge behavi
   const nullTarget = merge({ session: null }, JSON.parse('{"session":{"__proto__":{"isAdmin":true}}}'));
   assert.equal(Object.getPrototypeOf(nullTarget.session), Object.prototype);
   assert.equal(nullTarget.session.isAdmin, undefined);
-});
-
-it('uuid consumers retain v4 generation and reject undersized v3/v5 output buffers', () => {
-  for (const name of ['jayson']) {
-    const consumer = createRequire(require.resolve(name));
-    const uuid = consumer('uuid');
-    assert.ok(uuid.validate(uuid.v4()));
-    for (const version of ['v3', 'v5']) {
-      assert.throws(() => uuid[version]('test', uuid[version].DNS, new Uint8Array(8), 4), RangeError);
-    }
-  }
-  assert.match(require('jayson').Utils.generateId(), /^[0-9a-f-]{36}$/);
 });

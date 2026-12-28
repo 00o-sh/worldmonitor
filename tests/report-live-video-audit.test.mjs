@@ -805,7 +805,7 @@ describe('live video source audit workflow', () => {
     const report = job.steps.findIndex((step) => /scripts\/report-live-video-audit\.mjs/.test(step.run ?? ''));
     const upload = job.steps.findIndex((step) => step.uses?.startsWith('actions/upload-artifact@'));
     assert.ok(upload > report, 'the evidence is uploaded after the reporter has read it');
-    assert.equal(job.steps[upload].uses, 'actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f');
+    assert.equal(job.steps[upload].uses, 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9');
     assert.equal(job.steps[upload].if, 'always()', 'a failed report is exactly when the JSON is worth reading');
     assert.deepEqual(job.steps[upload].with, {
       name: 'live-video-audit-report',

@@ -11,7 +11,7 @@
  * limits enforced.
  */
 import { convexTest } from "convex-test";
-import { HeadroomTracker } from "convex-test/dist/headroom.js";
+import { TransactionMetricsTracker } from "convex-test/dist/transactionMetrics.js";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import schema from "../schema";
 import { internal } from "../_generated/api";
@@ -32,8 +32,8 @@ type T = ReturnType<typeof newTest>;
 /** Count index ranges per transaction while `fn` runs. */
 async function countIndexRanges(fn: () => Promise<unknown>): Promise<{ total: number; maxPerTransaction: number }> {
   const perTracker = new Map<object, number>();
-  const original = HeadroomTracker.prototype.trackIndexRange;
-  const spy = vi.spyOn(HeadroomTracker.prototype, "trackIndexRange").mockImplementation(function (this: object) {
+  const original = TransactionMetricsTracker.prototype.trackIndexRange;
+  const spy = vi.spyOn(TransactionMetricsTracker.prototype, "trackIndexRange").mockImplementation(function (this: object) {
     perTracker.set(this, (perTracker.get(this) ?? 0) + 1);
     return original.call(this);
   });

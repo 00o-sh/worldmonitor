@@ -1,9 +1,12 @@
-import { basename } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import { basename, dirname, join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { EMBEDDINGS_MODEL, loadEmbeddingsModelFiles } from './fetch-embeddings-model';
 
 let sharedPage: Page;
+
+// The runtime the ML library itself resolves; npm may nest it.
+const onnxRuntimeDist = dirname(createRequire(createRequire(import.meta.url).resolve('@huggingface/transformers')).resolve('onnxruntime-web'));
 
 test.describe('RAG vector store (worker-side)', () => {
   test.describe.configure({ mode: 'serial' });
@@ -24,9 +27,9 @@ test.describe('RAG vector store (worker-side)', () => {
         contentType: 'application/octet-stream',
         headers: { 'access-control-allow-origin': '*' },
       }));
-    await sharedPage.context().route(/\/@xenova\/transformers@[^/]+\/dist\/ort-[\w-]+\.wasm$/, (route) =>
+    await sharedPage.context().route(/\/onnxruntime-web@[^/]+\/dist\/ort-[\w-]+\.wasm$/, (route) =>
       route.fulfill({
-        path: fileURLToPath(new URL(`../node_modules/@xenova/transformers/dist/${basename(route.request().url())}`, import.meta.url)),
+        path: join(onnxRuntimeDist, basename(route.request().url())),
         contentType: 'application/wasm',
         headers: { 'access-control-allow-origin': '*' },
       }));

@@ -21,6 +21,7 @@
 import { execFile, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
@@ -29,6 +30,8 @@ import { chromium } from '@playwright/test';
 
 const execFileP = promisify(execFile);
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+// The runtime the ML library itself resolves; npm may nest it.
+const onnxRuntimeDist = dirname(createRequire(createRequire(import.meta.url).resolve('@huggingface/transformers')).resolve('onnxruntime-web'));
 
 function arg(name, fallback) {
   const i = process.argv.indexOf(`--${name}`);
@@ -134,10 +137,10 @@ async function routeNetwork(context) {
   const modelFiles = [];
   await context.route((url) => url.origin !== BASE_ORIGIN, async (route) => {
     const url = route.request().url();
-    const wasm = /\/@xenova\/transformers@[^/]+\/dist\/(ort-[\w-]+\.wasm)$/.exec(url);
+    const wasm = /\/onnxruntime-web@[^/]+\/dist\/(ort-[\w-]+\.wasm)$/.exec(url);
     if (wasm) {
       return route.fulfill({
-        path: join(repoRoot, 'node_modules/@xenova/transformers/dist', wasm[1]),
+        path: join(onnxRuntimeDist, wasm[1]),
         contentType: 'application/wasm',
         headers: { 'access-control-allow-origin': '*' },
       });

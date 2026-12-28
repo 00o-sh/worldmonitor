@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ValuePreview } from './ValuePreview';
-import { ArrowRight, Github } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { WiredBadge } from '../components/WiredBadge';
 import { currentLanguageBase, t } from '../i18n';
 import { DASHBOARD_PATH } from '../routes';
@@ -18,6 +18,14 @@ import heroProofStats from '../generated/hero-stats.json';
 import depthProofStats from '../generated/depth-stats.json';
 import copyStats from '../generated/copy-stats.json';
 import { PUBLISHED_PULSE_DATE, formatLocalizedDate } from '../services/teasers';
+
+// lucide-react 1 dropped its brand icons. This is the last GitHub mark it shipped (ISC).
+const GithubMark = ({ className }: { className: string }) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4" />
+    <path d="M9 18c-4.51 2-5-2-7-2" />
+  </svg>
+);
 
 // The screenshot is the LCP element on phones as well as desktop. On a phone
 // the frame is under 640 CSS px wide, but sizes x DPR would pick the 960w or
@@ -197,7 +205,7 @@ export const Hero = ({ arm }: { arm?: 'control' | 'value' }) => (
           rel="noreferrer"
           className="inline-flex items-center gap-2 hover:text-wm-text transition-colors"
         >
-          <Github className="w-3.5 h-3.5" aria-hidden="true" /> {t('welcome.hero.trustOpenSource')}
+          <GithubMark className="w-3.5 h-3.5" /> {t('welcome.hero.trustOpenSource')}
         </a>
         <span aria-hidden="true" className="text-wm-border">|</span>
         {/* Builder self-identification cue — surface names stay untranslated. */}

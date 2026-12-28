@@ -17,7 +17,7 @@ import type { StyleSpecification } from 'maplibre-gl';
 import type { FocusFitBounds } from '@/utils/focus-map';
 import { FALLBACK_DARK_STYLE, FALLBACK_LIGHT_STYLE, getMapProvider, getMapTheme, isLightMapTheme } from '@/config/basemap';
 import { getStyleForProvider } from '@/config/basemap-styles';
-import Supercluster from 'supercluster';
+import Supercluster, { type AnyProps } from 'supercluster';
 import type {
   MapLayers,
   ConflictZone,
@@ -1977,7 +1977,7 @@ export class DeckGLMap {
         timeMs: p.time.getTime(),
       },
     }));
-    this.protestSC = new Supercluster({
+    this.protestSC = new Supercluster<AnyProps>({
       radius: 60,
       maxZoom: 14,
       map: (props: Record<string, unknown>) => ({
@@ -2017,7 +2017,7 @@ export class DeckGLMap {
         type: h.type,
       },
     }));
-    this.techHQSC = new Supercluster({
+    this.techHQSC = new Supercluster<AnyProps>({
       radius: 50,
       maxZoom: 14,
       map: (props: Record<string, unknown>) => ({
@@ -2051,7 +2051,7 @@ export class DeckGLMap {
         daysUntil: e.daysUntil,
       },
     }));
-    this.techEventSC = new Supercluster({
+    this.techEventSC = new Supercluster<AnyProps>({
       radius: 50,
       maxZoom: 14,
       map: (props: Record<string, unknown>) => {

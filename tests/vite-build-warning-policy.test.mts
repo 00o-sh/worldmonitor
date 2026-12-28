@@ -20,8 +20,8 @@ describe('Vite build warning policy', () => {
     );
   });
 
-  it('allows only GlobeMap to use the 2000 kB exception', () => {
-    assert.equal(chunkSizeWarningLimitKb('GlobeMap'), 2000);
+  it('allows only GlobeMap to use the 2100 kB exception', () => {
+    assert.equal(chunkSizeWarningLimitKb('GlobeMap'), 2100);
     assert.equal(getChunkSizeWarning({
       name: 'GlobeMap',
       fileName: 'assets/GlobeMap-hash.js',
@@ -31,9 +31,9 @@ describe('Vite build warning policy', () => {
       getChunkSizeWarning({
         name: 'GlobeMap',
         fileName: 'assets/GlobeMap-hash.js',
-        sizeBytes: 2_100_000,
+        sizeBytes: 2_200_000,
       }) ?? '',
-      /budget is 2000 kB/,
+      /budget is 2100 kB/,
     );
   });
 

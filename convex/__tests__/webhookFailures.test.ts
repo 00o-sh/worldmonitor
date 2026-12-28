@@ -98,6 +98,7 @@ function makeProviderValidSubscriptionPayload() {
       payload_type: "Subscription",
       addons: [],
       billing: { city: null, country: "US", state: null, street: null, zipcode: null },
+      brand_id: "bus_failure_test",
       cancel_at_next_billing_date: false,
       cancelled_at: null,
       created_at: new Date(BASE_TIMESTAMP).toISOString(),

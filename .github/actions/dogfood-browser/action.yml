@@ -21,7 +21,7 @@ runs:
       run: |
         set -euo pipefail
         if [ "$AGENT" = true ]; then
-          timeout 300 npm install -g --allow-scripts=@anthropic-ai/claude-code,agent-browser agent-browser@0.43.0 @anthropic-ai/claude-code@2.1.327
+          timeout 300 npm install -g --allow-scripts=@anthropic-ai/claude-code,agent-browser agent-browser@0.43.0 @anthropic-ai/claude-code@2.1.358
           claude --version
         else
           timeout 300 npm install -g --allow-scripts=agent-browser agent-browser@0.43.0

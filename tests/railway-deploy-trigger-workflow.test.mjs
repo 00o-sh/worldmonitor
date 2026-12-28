@@ -163,7 +163,7 @@ describe('Railway deploy trigger lease-aware workflow', () => {
     assert.equal(job('mutation').outputs.producer_run_attempt, '${{ steps.evidence.outputs.producer_run_attempt }}');
     const upload = stepNamed('mutation', 'Upload reconciliation result manifest');
     assert.equal(String(upload.if), 'always()');
-    assert.equal(upload.uses, 'actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f');
+    assert.equal(upload.uses, 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9');
     assert.equal(upload.with.name, '${{ steps.evidence.outputs.artifact_name }}');
     const download = stepNamed('verifier', 'Download immutable reconciliation result');
     assert.equal(download.uses, 'actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333');

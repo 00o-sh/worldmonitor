@@ -19,26 +19,27 @@
     "astro": "astro"
   },
   "dependencies": {
-    "@astrojs/rss": "^4.0.18",
-    "@astrojs/sitemap": "^3.7.1",
-    "astro": "^7.4.7",
+    "@astrojs/rss": "^4.0.20",
+    "@astrojs/sitemap": "^3.7.8",
+    "astro": "^7.5.3",
     "gray-matter": "^4.0.3",
     "http-cache-semantics": "file:../vendor/http-cache-semantics",
-    "satori": "^0.33.5",
-    "sharp": "^0.35.5"
+    "satori": "^0.67.1",
+    "sharp": "^0.35.6"
   },
   "overrides": {
     "http-cache-semantics": "$http-cache-semantics",
     "sharp": "$sharp",
     "devalue": "^5.9.4",
-    "defu": "^6.1.5",
-    "esbuild": "0.28.1",
-    "fast-xml-parser": "^5.12.1",
-    "h3": "^1.15.9",
-    "picomatch": "^4.0.4",
-    "postcss": "^8.5.18",
-    "smol-toml": "^1.7.1",
+    "defu": "^6.1.7",
+    "esbuild": "0.28.2",
+    "fast-xml-parser": "^5.12.2",
+    "h3": "^1.15.11",
+    "picomatch": "^4.0.7",
+    "postcss": "^8.5.35",
+    "smol-toml": "^1.9.1",
     "fflate": "0.7.5",
-    "css-what": "^8.1.0"
+    "css-what": "^8.1.0",
+    "domutils": "^4.1.2"
   }
 }

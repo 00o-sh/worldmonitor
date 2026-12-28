@@ -41,7 +41,7 @@ jobs:
       matrix:
         language: [actions, go, javascript-typescript, python, ruby, rust]
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -59,7 +59,7 @@ jobs:
           trap-caching: false
           # Generated upstream @vercel/og + satori bundle (scripts/vendor-vercel-og.mjs).
           # Its library internals re-raise ~22 alerts on every re-vendor; the generator
-          # script and our patched vendor copies (braces, stream-json) stay scanned.
+          # script and our patched vendor copies (braces) stay scanned.
           # Test code never ships: fetch stubs and assertion regexes raised about half of
           # all dismissed alerts, every one a false positive. Fixtures read by scripts are
           # data, not code, so skipping tests/ hides no shipped path.

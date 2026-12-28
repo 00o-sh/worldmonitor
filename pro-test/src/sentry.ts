@@ -33,9 +33,17 @@ export function initSentry(): void {
     enabled: Boolean(sentryDsn) && !location.hostname.startsWith('localhost'),
     allowUrls: SENTRY_ALLOW_URLS,
     tracesSampleRate: 0.1,
+    // As in the dashboard: errors without a stack stay frameless.
+    attachStacktrace: false,
+    // Sentry 11 collects everything unless told otherwise; this page never did.
+    dataCollection: {
+      userInfo: false,
+      cookies: false,
+      httpBodies: [],
+      graphQL: { document: false, variables: false },
+    },
     ignoreErrors: MARKETING_IGNORE_ERRORS,
     beforeBreadcrumb: scrubSentryCredentials,
-    beforeSendTransaction: scrubSentryCredentials,
     beforeSendSpan: scrubSentryCredentials,
     beforeSend: (event) => {
       const filteredEvent = marketingBeforeSend(event);

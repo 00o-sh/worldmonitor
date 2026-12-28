@@ -69,6 +69,22 @@ describe('scrubSentryCredentials', () => {
     assert.equal(out.data['http.fragment'], '#x=1');
   });
 
+  // Sentry 11 has no transaction events: a page load is a span like any other.
+  it('scrubs the span shape that Sentry 11 streams', () => {
+    const span = scrubSentryCredentials({
+      name: 'GET https://worldmonitor.app/dashboard?token=SECRET&tab=map',
+      is_segment: true,
+      attributes: {
+        'sentry.op': 'http.client',
+        'url.full': 'https://worldmonitor.app/api/x?access_token=SECRET#frag',
+        'url.query': '?refresh_token=SECRET&tab=map',
+        'sentry.segment.name': '/dashboard?email=SECRET',
+      },
+    });
+    assert.doesNotMatch(JSON.stringify(span), /SECRET/);
+    assert.match(JSON.stringify(span), /tab=map/);
+  });
+
   it('survives cycles and non-URL strings', () => {
     const event: Record<string, unknown> = { message: 'plain text', n: 1 };
     event.self = event;
@@ -79,9 +95,9 @@ describe('scrubSentryCredentials', () => {
 
 describe('Sentry init wiring', () => {
   for (const file of ['src/bootstrap/sentry-init.ts', 'pro-test/src/sentry.ts']) {
-    it(`${file} scrubs events, breadcrumbs, transactions and spans`, () => {
+    it(`${file} scrubs events, breadcrumbs and spans`, () => {
       const src = read(file);
-      for (const hook of ['beforeBreadcrumb', 'beforeSendTransaction', 'beforeSendSpan']) {
+      for (const hook of ['beforeBreadcrumb', 'beforeSendSpan']) {
         assert.match(src, new RegExp(`${hook}: scrubSentryCredentials`), `${hook} must scrub`);
       }
       assert.match(src, /return scrubSentryCredentials\(/, 'beforeSend must return a scrubbed event');

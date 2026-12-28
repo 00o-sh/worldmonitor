@@ -47,9 +47,9 @@ describe('docker/Dockerfile.redis-rest supply chain', () => {
   });
 
   it('pins redis to the exact version the proxy tests were verified against', () => {
-    assert.deepEqual(manifest.dependencies, { redis: '4.7.1' });
+    assert.deepEqual(manifest.dependencies, { redis: '6.4.0' });
     assert.deepEqual(lock.packages[''].dependencies, manifest.dependencies);
-    assert.equal(lock.packages['node_modules/redis']?.version, '4.7.1');
+    assert.equal(lock.packages['node_modules/redis']?.version, '6.4.0');
   });
 
   it('locks every package to an npm registry tarball with an integrity hash', () => {

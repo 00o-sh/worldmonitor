@@ -1,9 +1,9 @@
 /**
- * ML Web Worker for ONNX inference using @xenova/transformers
+ * ML Web Worker for ONNX inference using @huggingface/transformers
  * Handles embeddings, sentiment analysis, summarization, and NER
  */
 
-import { pipeline, env } from '@xenova/transformers';
+import { pipeline, env, LogLevel } from '@huggingface/transformers';
 import { MODEL_CONFIGS, type ModelConfig } from '@/config/ml-config';
 import { AsyncResourceLifecycle } from './async-resource-lifecycle';
 import { storeVectors, searchVectors, getCount, resetStore, sanitizeTitle, type VectorSearchResult } from './vector-db';
@@ -11,6 +11,16 @@ import { storeVectors, searchVectors, getCount, resetStore, sanitizeTitle, type 
 // Configure transformers.js
 env.allowLocalModels = false;
 env.useBrowserCache = true;
+env.logLevel = LogLevel.ERROR;
+
+// vite.config.ts aliases the runtime to its WASM-only build, which carries its
+// own loader script. Name only the binary: with a separate loader the library
+// imports it from a blob: URL, which the page's script-src refuses.
+const onnx = env.backends.onnx;
+if (!onnx.wasm || !onnx.versions?.web) throw new Error('ONNX WASM runtime is unavailable');
+onnx.wasm.wasmPaths = {
+  wasm: `https://cdn.jsdelivr.net/npm/onnxruntime-web@${onnx.versions.web}/dist/ort-wasm-simd-threaded.wasm`,
+};
 
 // Message types
 interface InitMessage {
@@ -139,13 +149,10 @@ async function createModelPipeline(modelId: string): Promise<ModelPipeline> {
   console.log(`[MLWorker] Loading model: ${config.hfModel}`);
   const startTime = Date.now();
 
-  // Suppress verbose ONNX Runtime warnings (CleanUnusedInitializersAndNodeArgs)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const ort = (globalThis as any).ort;
-  if (ort?.env) { try { ort.env.logLevel = 'error'; } catch { /* ignore */ } }
-
   const pipe = await pipeline(config.task, config.hfModel, {
-    progress_callback: (progress: { status: string; progress?: number }) => {
+    device: 'wasm',
+    dtype: 'q8',
+    progress_callback: (progress) => {
       if (progress.status === 'progress' && progress.progress !== undefined) {
         self.postMessage({
           type: 'model-progress',
