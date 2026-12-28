@@ -22,7 +22,7 @@
     "papaparse": "^5.7.2",
     "pdfjs-dist": "6.5.438",
     "resend": "^6",
-    "satellite.js": "^7.2.0",
+    "satellite.js": "^6.0.2",
     "sax": "^2.0.0",
     "teleproto": "^1.237.1",
     "tsx": "^4.23.16",

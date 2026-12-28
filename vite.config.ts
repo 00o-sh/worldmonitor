@@ -1708,8 +1708,6 @@ export default defineConfig(({ mode, command }) => {
         // The ML worker runs on WASM only. The default WebGPU build is twice the
         // download and its suspendable WASM is slower.
         'onnxruntime-web/webgpu': 'onnxruntime-web/wasm',
-        '#wasm-single-thread': resolve(__dirname, 'src/shims/satellite-wasm.ts'),
-        '#wasm-multi-thread': resolve(__dirname, 'src/shims/satellite-wasm.ts'),
         child_process: resolve(__dirname, 'src/shims/child-process.ts'),
         'node:child_process': resolve(__dirname, 'src/shims/child-process.ts'),
         '@loaders.gl/worker-utils/dist/lib/process-utils/child-process-proxy.js': resolve(

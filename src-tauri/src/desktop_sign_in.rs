@@ -41,7 +41,7 @@ background:#0f0f0f;color:#e8e8e8;display:grid;place-items:center;height:100vh;ma
 
 fn random_token() -> String {
     let mut bytes = [0u8; 32];
-    getrandom::getrandom(&mut bytes).expect("OS CSPRNG unavailable");
+    getrandom::fill(&mut bytes).expect("OS CSPRNG unavailable");
     URL_SAFE_NO_PAD.encode(bytes)
 }
 
