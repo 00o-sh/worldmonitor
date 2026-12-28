@@ -996,7 +996,11 @@ describe('zero-frame async-rejection patterns (timeout / DOMException / OOM / DO
         // see the layer that runs first.
         integrations: [eventFiltersIntegration({ ignoreErrors })],
         transport: () => ({
-          send: async (envelope) => { delivered.push(envelope); return {}; },
+          // Sentry 11 also sends a report of what it dropped, which is not an event.
+          send: async (envelope) => {
+            if (envelope[1].some(([header]) => header.type === 'event')) delivered.push(envelope);
+            return {};
+          },
           flush: async () => true,
         }),
         beforeSend: (event) => {

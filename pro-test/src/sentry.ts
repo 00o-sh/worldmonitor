@@ -44,7 +44,6 @@ export function initSentry(): void {
     },
     ignoreErrors: MARKETING_IGNORE_ERRORS,
     beforeBreadcrumb: scrubSentryCredentials,
-    beforeSendTransaction: scrubSentryCredentials,
     beforeSendSpan: scrubSentryCredentials,
     beforeSend: (event) => {
       const filteredEvent = marketingBeforeSend(event);

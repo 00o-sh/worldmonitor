@@ -113,7 +113,6 @@ function buildSentryInitOptions(): Parameters<SentryNs['init']>[0] {
       graphQL: { document: false, variables: false },
     },
     beforeBreadcrumb: scrubSentryCredentials,
-    beforeSendTransaction: scrubSentryCredentials,
     beforeSendSpan: scrubSentryCredentials,
     tracesSampleRate: 0.1,
     ignoreErrors: [
