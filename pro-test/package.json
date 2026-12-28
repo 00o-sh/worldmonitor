@@ -27,7 +27,6 @@
     "lucide-react": "^1.96.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "stream-json": "file:../vendor/stream-json",
     "vite": "^8.4.6"
   },
   "devDependencies": {
@@ -50,7 +49,6 @@
     "shell-quote": "1.12.0",
     "metro": "0.84.6",
     "brace-expansion@5": "^5.1.6",
-    "stream-json": "$stream-json",
     "buffer": "npm:@unabandoned/buffer@^6.0.9",
     "color-convert": "npm:@unabandoned/color-convert@^3.3.0",
     "crypto-js": "npm:@unabandoned/crypto-js@^5.0.0",

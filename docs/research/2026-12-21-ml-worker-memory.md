@@ -4,6 +4,8 @@ Question: can the in-browser models (`src/config/ml-config.ts`) use 10x less mem
 
 Answer: no for a model that stays loaded. For a model that was unloaded, memory used to stay where it was and now drops 5x to 21x per model. A hidden tab goes from 413 MB to 128 MB, 3.2x.
 
+Note (2026-12-28): the worker now uses `@huggingface/transformers` 4 with the plain WASM build, because `@xenova/transformers` gets no more releases. The numbers here were measured on `@xenova/transformers` and have not been repeated.
+
 ## Method
 
 `node e2e/ml-worker-memory-bench.mjs --label <name> --out <dir>` against a Vite dev server for the checkout.

@@ -371,7 +371,7 @@ describe('webmcp.ts: current API contract', () => {
   it('uses the official ambient WebMCP declarations', () => {
     const pkg = JSON.parse(readFileSync(resolve(ROOT, 'package.json'), 'utf-8'));
     const tsconfig = JSON.parse(readFileSync(resolve(ROOT, 'tsconfig.json'), 'utf-8'));
-    assert.match(pkg.devDependencies['webmcp-types'], /^\^0\.1\.3$/);
+    assert.match(pkg.devDependencies['webmcp-types'], /^\^0\.2\.1$/);
     assert.ok(tsconfig.compilerOptions.types.includes('webmcp-types'));
     assert.match(src, /WebMCP\.ModelContextTool/);
     assert.doesNotMatch(src, /interface WebMcpProvider/);
